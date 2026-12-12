@@ -766,10 +766,45 @@ describe('app', () => {
 
     it('does not call exportToCsv when there are no books to export', async () => {
         const { exportToCsv } = await import('./export');
+        let emittedMessage = '';
+        const { on } = await import('./state');
+        on('toast', (msg: string) => { emittedMessage = msg; });
 
         capturedHandlers.onExport();
 
+        expect(emittedMessage).toBe('No books to export');
         expect(exportToCsv).not.toHaveBeenCalled();
+    });
+
+    it('shows a toast matching the downloaded CSV filename when books are exported', async () => {
+        const { exportToCsv } = await import('./export');
+        const { addBook, on } = await import('./state');
+        addBook({ id: 'exp-1', title: 'Export Book', authors: [] } as any);
+
+        let emittedMessage = '';
+        on('toast', (msg: string) => { emittedMessage = msg; });
+        // Mirror the real helper: invoke the notify callback with the CSV filename.
+        vi.mocked(exportToCsv).mockImplementation((books: any[], notify?: (msg: string) => void) => {
+            notify?.(`Downloaded found_books_${books.length}_2026-12-12.csv`);
+        });
+
+        capturedHandlers.onExport();
+
+        expect(exportToCsv).toHaveBeenCalledTimes(1);
+        expect(emittedMessage).toMatch(/^Downloaded found_books_\d+_\d{4}-\d{2}-\d{2}\.csv$/);
+    });
+
+    it('shows a failure toast and does not throw when exportToCsv throws', async () => {
+        const { exportToCsv } = await import('./export');
+        const { addBook, on } = await import('./state');
+        addBook({ id: 'exp-fail', title: 'Export Book', authors: [] } as any);
+
+        let emittedMessage = '';
+        on('toast', (msg: string) => { emittedMessage = msg; });
+        vi.mocked(exportToCsv).mockImplementation(() => { throw new Error('boom'); });
+
+        expect(() => capturedHandlers.onExport()).not.toThrow();
+        expect(emittedMessage).toBe('Could not export books');
     });
 
     it('does nothing onClear when there are no books', () => {

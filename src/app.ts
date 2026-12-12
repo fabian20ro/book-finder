@@ -394,7 +394,11 @@ initUI({
             toast('No books to export');
             return;
         }
-        exportToCsv(getState().books);
+        try {
+            exportToCsv(getState().books, toast);
+        } catch {
+            toast('Could not export books');
+        }
     },
     onClear: () => {
         const count = getState().books.length;
